@@ -112,7 +112,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/35 dark:bg-black/70 backdrop-blur-sm p-4 animate-fade-in"
       onClick={onClose}
     >
       <div

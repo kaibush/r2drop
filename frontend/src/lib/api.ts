@@ -32,6 +32,14 @@ export class ApiError extends Error {
   }
 }
 
+function normalizeErrorText(raw: string, status: number): string {
+  const trimmed = (raw || '').trim()
+  if (!trimmed || /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+    return `Upload / gateway error (HTTP ${status}) — please check R2 credentials and bucket settings`
+  }
+  return trimmed
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(withBase(url), {
     credentials: 'include',
@@ -48,7 +56,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     try {
       data = JSON.parse(text)
     } catch {
-      data = { error: text }
+      data = { error: normalizeErrorText(text, res.status) }
     }
   }
 
@@ -165,7 +173,7 @@ export const api = {
         try {
           data = JSON.parse(xhr.responseText || '{}')
         } catch {
-          data = { error: xhr.responseText }
+          data = { error: normalizeErrorText(xhr.responseText || '', xhr.status) }
         }
         if (xhr.status >= 200 && xhr.status < 300) {
           opts.onProgress?.(100)

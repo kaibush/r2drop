@@ -141,7 +141,8 @@ func (h *Handler) UploadImages(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusPreconditionFailed, err.Error())
 				return
 			}
-			writeError(w, http.StatusBadGateway, "failed to upload object to Cloudflare R2: "+err.Error())
+			// Use 422 instead of 502 so reverse proxies / Cloudflare CDN pass our JSON error message intact.
+			writeError(w, http.StatusUnprocessableEntity, "Cloudflare R2 upload failed: "+err.Error())
 			return
 		}
 
@@ -271,7 +272,7 @@ func (h *Handler) DeleteImage(w http.ResponseWriter, r *http.Request) {
 
 	if h.Storage.IsConfigured() {
 		if err := h.Storage.DeleteObject(r.Context(), img.Key); err != nil {
-			writeError(w, http.StatusBadGateway, "failed to delete object from R2: "+err.Error())
+			writeError(w, http.StatusUnprocessableEntity, "failed to delete object from R2: "+err.Error())
 			return
 		}
 	}
@@ -314,7 +315,7 @@ func (h *Handler) BatchDeleteImages(w http.ResponseWriter, r *http.Request) {
 
 	if h.Storage.IsConfigured() {
 		if err := h.Storage.DeleteObjects(r.Context(), keys); err != nil {
-			writeError(w, http.StatusBadGateway, "failed to delete objects from R2: "+err.Error())
+			writeError(w, http.StatusUnprocessableEntity, "failed to delete objects from R2: "+err.Error())
 			return
 		}
 	}

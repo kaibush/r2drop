@@ -36,7 +36,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/35 dark:bg-black/65 backdrop-blur-sm p-4 animate-fade-in"
       onClick={() => !loading && onCancel()}
     >
       <div

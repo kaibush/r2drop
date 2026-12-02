@@ -160,17 +160,17 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const linkPreview = formatLink(image, copyFmt)
 
   return (
-    <div className="fixed inset-0 z-[75] flex flex-col bg-[#070709]/96 text-zinc-100 backdrop-blur-2xl animate-fade-in">
+    <div className="fixed inset-0 z-[75] flex flex-col bg-[#F8F8FA]/97 dark:bg-[#070709]/96 text-[var(--text-primary)] backdrop-blur-2xl animate-fade-in">
       {/* Top Toolbar */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="font-mono-num rounded-md bg-white/10 px-2 py-0.5 text-xs text-zinc-300">
+          <span className="font-mono-num rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
             {currentIndex + 1} / {images.length}
           </span>
-          <h3 className="truncate text-sm font-medium text-white max-w-[180px] sm:max-w-md">
+          <h3 className="truncate text-sm font-medium text-[var(--text-primary)] max-w-[180px] sm:max-w-md">
             {image.filename}
           </h3>
-          <span className="hidden md:inline font-mono-num text-xs text-zinc-400">
+          <span className="hidden md:inline font-mono-num text-xs text-[var(--text-muted)]">
             {image.width > 0 ? `${image.width}×${image.height}` : ''} · {formatBytes(image.size)}
           </span>
         </div>
@@ -180,18 +180,18 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             type="button"
             title={t('zoomOut')}
             onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="font-mono-num w-12 text-center text-xs text-zinc-300 hidden sm:inline">
+          <span className="font-mono-num w-12 text-center text-xs text-[var(--text-secondary)] hidden sm:inline">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             title={t('zoomIn')}
             onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ZoomIn className="h-4 w-4" />
           </button>
@@ -203,7 +203,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
               setRotation(0)
               setPan({ x: 0, y: 0 })
             }}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <Maximize2 className="h-4 w-4" />
           </button>
@@ -211,19 +211,21 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             type="button"
             title={t('rotate')}
             onClick={() => setRotation((r) => (r + 90) % 360)}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <RotateCw className="h-4 w-4" />
           </button>
 
-          <div className="mx-1.5 h-5 w-px bg-white/10" />
+          <div className="mx-1.5 h-5 w-px bg-[var(--border-strong)]" />
 
           <button
             type="button"
             title={image.starred ? t('unstar') : t('star')}
             onClick={() => onUpdate(image.id, { starred: !image.starred })}
             className={`rounded-lg p-2 transition-colors ${
-              image.starred ? 'text-amber-400 bg-amber-500/15' : 'text-zinc-300 hover:bg-white/10 hover:text-amber-400'
+              image.starred
+                ? 'text-amber-500 bg-amber-500/15'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-amber-500'
             }`}
           >
             <Star className={`h-4 w-4 ${image.starred ? 'fill-current' : ''}`} />
@@ -232,7 +234,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             type="button"
             title={t('download')}
             onClick={() => triggerDownload(image)}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <Download className="h-4 w-4" />
           </button>
@@ -241,7 +243,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             title={t('openOriginal')}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <ExternalLink className="h-4 w-4" />
           </a>
@@ -250,7 +252,9 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             title={t('inspector')}
             onClick={() => setShowInspector((v) => !v)}
             className={`rounded-lg p-2 transition-colors ${
-              showInspector ? 'bg-orange-500/20 text-orange-400' : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+              showInspector
+                ? 'bg-orange-500/15 text-orange-500'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             <PanelRight className="h-4 w-4" />
@@ -258,7 +262,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="ml-1 rounded-lg p-2 text-zinc-300 hover:bg-white/15 hover:text-white transition-colors"
+            className="ml-1 rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -298,7 +302,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 e.stopPropagation()
                 onNavigate(currentIndex - 1)
               }}
-              className="absolute left-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md hover:bg-white/15 transition-all"
+              className="absolute left-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/85 text-[var(--text-primary)] shadow-lg backdrop-blur-md hover:bg-[var(--bg-hover)] transition-all"
             >
               <ChevronLeft className="h-6 w-6" />
             </button>
@@ -310,7 +314,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 e.stopPropagation()
                 onNavigate(currentIndex + 1)
               }}
-              className="absolute right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md hover:bg-white/15 transition-all"
+              className="absolute right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/85 text-[var(--text-primary)] shadow-lg backdrop-blur-md hover:bg-[var(--bg-hover)] transition-all"
             >
               <ChevronRight className="h-6 w-6" />
             </button>
@@ -318,7 +322,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
           {/* Checkerboard frame for PNG/SVG/WebP transparency clarity */}
           <div
-            className={`relative max-h-[82%] max-w-[88%] rounded-xl overflow-hidden shadow-2xl ${
+            className={`relative max-h-[82%] max-w-[88%] rounded-xl overflow-hidden shadow-2xl ring-1 ring-[var(--border-subtle)] ${
               image.extension === 'png' || image.extension === 'svg' || image.extension === 'webp'
                 ? 'bg-checkerboard'
                 : ''
@@ -339,15 +343,15 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
         {/* Collapsible Inspector Sidebar */}
         {showInspector && (
-          <aside className="flex w-80 lg:w-96 shrink-0 flex-col border-l border-white/10 bg-[#101014]/95 overflow-y-auto">
+          <aside className="flex w-80 lg:w-96 shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 overflow-y-auto">
             <div className="p-5 space-y-6">
               {/* Quick Copy Links Box */}
               <div>
                 <div className="mb-2.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     {t('copyLink')}
                   </span>
-                  <div className="flex rounded-lg bg-white/5 p-0.5">
+                  <div className="flex rounded-lg bg-[var(--bg-elevated)] p-0.5">
                     {COPY_FORMATS.map((f) => (
                       <button
                         key={f.id}
@@ -355,8 +359,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                         onClick={() => setCopyFmt(f.id)}
                         className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
                           copyFmt === f.id
-                            ? 'bg-orange-500 text-white'
-                            : 'text-zinc-400 hover:text-white'
+                            ? 'bg-orange-500 text-white shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {f.label}
@@ -369,12 +373,12 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                     readOnly
                     value={linkPreview}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="font-mono-num min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-zinc-200 focus:border-orange-500 focus:outline-none"
+                    className="font-mono-num min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-orange-500 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => handleCopy(copyFmt)}
-                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-medium text-white hover:bg-orange-400 transition-colors"
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-orange-400 transition-colors"
                   >
                     {copiedFmt === copyFmt ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   </button>
@@ -384,21 +388,25 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
               {/* Editable Metadata Form */}
               <form onSubmit={handleSaveMeta} className="space-y-3.5">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-400">{t('filename')}</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    {t('filename')}
+                  </label>
                   <input
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-orange-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-400">{t('targetAlbum')}</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    {t('targetAlbum')}
+                  </label>
                   <select
                     value={editAlbum}
                     onChange={(e) => setEditAlbum(e.target.value)}
-                    className="w-full rounded-xl border border-white/10 bg-[#18181D] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-orange-500 focus:outline-none"
                   >
                     <option value="">{t('noAlbum')}</option>
                     {albums.map((a) => (
@@ -410,7 +418,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+                  <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                     <Tag className="h-3 w-3" />
                     <span>{t('tagsInput')}</span>
                   </label>
@@ -419,7 +427,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                     value={editTags}
                     onChange={(e) => setEditTags(e.target.value)}
                     placeholder="screenshot, docs"
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-orange-500 focus:outline-none"
                   />
                 </div>
 
@@ -427,7 +435,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-orange-500 transition-colors disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-orange-400 transition-colors disabled:opacity-50"
                   >
                     <Save className="h-3.5 w-3.5" />
                     <span>{saving ? t('saving') : t('saveChanges')}</span>
@@ -436,35 +444,35 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
               </form>
 
               {/* Technical Specs */}
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs">
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-4 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">{t('dimensions')}</span>
-                  <span className="font-mono-num text-zinc-200">
+                  <span className="text-[var(--text-muted)]">{t('dimensions')}</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">
                     {image.width > 0 ? `${image.width} × ${image.height} px` : '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">{t('fileSize')}</span>
-                  <span className="font-mono-num text-zinc-200">{formatBytes(image.size)}</span>
+                  <span className="text-[var(--text-muted)]">{t('fileSize')}</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">{formatBytes(image.size)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">{t('mimeType')}</span>
-                  <span className="font-mono-num text-zinc-200">{image.mime_type}</span>
+                  <span className="text-[var(--text-muted)]">{t('mimeType')}</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">{image.mime_type}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">{t('uploadedAt')}</span>
-                  <span className="font-mono-num text-zinc-200">{formatDate(image.created_at, locale)}</span>
+                  <span className="text-[var(--text-muted)]">{t('uploadedAt')}</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">{formatDate(image.created_at, locale)}</span>
                 </div>
-                <div className="pt-2 border-t border-white/10">
-                  <span className="block text-zinc-400 mb-1">{t('objectKey')}</span>
-                  <code className="font-mono-num block break-all rounded-lg bg-black/40 p-2 text-[11px] text-zinc-300">
+                <div className="pt-2 border-t border-[var(--border-subtle)]">
+                  <span className="block text-[var(--text-muted)] mb-1">{t('objectKey')}</span>
+                  <code className="font-mono-num block break-all rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[11px] text-[var(--text-secondary)]">
                     {image.key}
                   </code>
                 </div>
                 {image.sha256 && (
                   <div>
-                    <span className="block text-zinc-400 mb-1">{t('sha256')}</span>
-                    <code className="font-mono-num block truncate rounded-lg bg-black/40 p-2 text-[11px] text-zinc-400">
+                    <span className="block text-[var(--text-muted)] mb-1">{t('sha256')}</span>
+                    <code className="font-mono-num block truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[11px] text-[var(--text-muted)]">
                       {image.sha256}
                     </code>
                   </div>
@@ -476,7 +484,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 <button
                   type="button"
                   onClick={() => triggerDownload(image)}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                 >
                   <Download className="h-4 w-4" />
                   <span>{t('download')}</span>
@@ -484,7 +492,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 <button
                   type="button"
                   onClick={() => onDelete(image)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-400 hover:bg-rose-500 hover:text-white transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-500 hover:bg-rose-500 hover:text-white transition-colors"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>{t('delete')}</span>
@@ -497,7 +505,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
       {/* Filmstrip Thumbnails */}
       {images.length > 1 && (
-        <div className="flex h-16 shrink-0 items-center justify-center gap-1.5 overflow-x-auto border-t border-white/10 bg-black/40 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 backdrop-blur-md">
           {images.slice(Math.max(0, currentIndex - 10), Math.min(images.length, currentIndex + 11)).map((item) => {
             const idx = images.findIndex((x) => x.id === item.id)
             const active = idx === currentIndex
@@ -508,8 +516,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 onClick={() => onNavigate(idx)}
                 className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
                   active
-                    ? 'border-orange-500 scale-105 opacity-100'
-                    : 'border-transparent opacity-45 hover:opacity-80'
+                    ? 'border-orange-500 scale-105 opacity-100 shadow-sm'
+                    : 'border-transparent opacity-50 hover:opacity-85'
                 }`}
               >
                 <img src={imageDisplaySrc(item)} alt={item.filename} className="h-full w-full object-cover" />

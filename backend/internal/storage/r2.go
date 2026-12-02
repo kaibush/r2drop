@@ -89,7 +89,10 @@ func buildS3Client(cfg model.R2Settings, endpoint string) (*s3.Client, error) {
 		return nil, err
 	}
 
-	usePathStyle := cfg.ForcePathStyle || strings.Contains(endpoint, "localhost") || strings.Contains(endpoint, "127.0.0.1")
+	usePathStyle := cfg.ForcePathStyle ||
+		strings.Contains(endpoint, ".r2.cloudflarestorage.com") ||
+		strings.Contains(endpoint, "localhost") ||
+		strings.Contains(endpoint, "127.0.0.1")
 	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(endpoint)
 		o.UsePathStyle = usePathStyle

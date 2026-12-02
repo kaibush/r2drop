@@ -54,16 +54,25 @@ html, body {
   background-size: 22px 22px;
 }
 
-/* Transparency checkerboard for PNG/SVG preview */
+/* Transparency checkerboard for PNG/SVG preview (theme-aware) */
 .bg-checkerboard {
+  background-color: #f1f5f9;
+  background-image:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+.dark .bg-checkerboard {
   background-color: #16161a;
   background-image:
     linear-gradient(45deg, #202026 25%, transparent 25%),
     linear-gradient(-45deg, #202026 25%, transparent 25%),
     linear-gradient(45deg, transparent 75%, #202026 75%),
     linear-gradient(-45deg, transparent 75%, #202026 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
 }
 
 /* Subtle custom scrollbars */
