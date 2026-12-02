@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { CloudUpload, ImagePlus, Sparkles, Trash2, X } from 'lucide-react'
+import { CloudUpload, FileUp, Sparkles, Trash2, X } from 'lucide-react'
 import type { Album } from '../../types'
 import { formatBytes, makePastedFilename } from '../../lib/format'
+import { FILE_KIND_STYLES, getFileKind, isImageFileObj } from '../../lib/fileType'
 import { useI18n } from '../../i18n'
+import { FileKindIcon } from '../ui/FileKindIcon'
 
 interface StagedFile {
   id: string
   file: File
   preview: string
+  isImage: boolean
 }
 
 interface UploadModalProps {
@@ -50,10 +53,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       if (!items) return
       const files: File[] = []
       for (let i = 0; i < items.length; i++) {
-        if (items[i].kind === 'file' && items[i].type.startsWith('image/')) {
+        if (items[i].kind === 'file') {
           const f = items[i].getAsFile()
           if (f) {
-            files.push(new File([f], makePastedFilename(f.type), { type: f.type }))
+            const name = f.name && f.name !== 'image.png' && f.name !== 'blob' ? f.name : makePastedFilename(f.type || 'image/png')
+            files.push(new File([f], name, { type: f.type }))
           }
         }
       }
@@ -73,27 +77,31 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   useEffect(() => {
     return () => {
-      staged.forEach((s) => URL.revokeObjectURL(s.preview))
+      staged.forEach((s) => {
+        if (s.preview) URL.revokeObjectURL(s.preview)
+      })
     }
   }, [])
 
   const addFiles = (fileList: File[] | FileList) => {
-    const arr = Array.from(fileList).filter(
-      (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|svg|ico|bmp)$/i.test(f.name)
-    )
+    const arr = Array.from(fileList).filter((f) => f.size > 0 || f.name !== '')
     if (arr.length === 0) return
-    const next = arr.map((f) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      file: f,
-      preview: URL.createObjectURL(f),
-    }))
+    const next: StagedFile[] = arr.map((f) => {
+      const isImg = isImageFileObj(f)
+      return {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file: f,
+        isImage: isImg,
+        preview: isImg ? URL.createObjectURL(f) : '',
+      }
+    })
     setStaged((prev) => [...prev, ...next])
   }
 
   const removeItem = (id: string) => {
     setStaged((prev) => {
       const target = prev.find((x) => x.id === id)
-      if (target) URL.revokeObjectURL(target.preview)
+      if (target?.preview) URL.revokeObjectURL(target.preview)
       return prev.filter((x) => x.id !== id)
     })
   }
@@ -101,7 +109,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const handleUpload = () => {
     if (staged.length === 0) return
     const files = staged.map((s) => s.file)
-    staged.forEach((s) => URL.revokeObjectURL(s.preview))
+    staged.forEach((s) => {
+      if (s.preview) URL.revokeObjectURL(s.preview)
+    })
     setStaged([])
     setTags('')
     onSubmit(files, { albumId, tags, convertWebp, webpQuality: webpQuality / 100 })
@@ -161,7 +171,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               ref={inputRef}
               type="file"
               multiple
-              accept="image/*"
               className="hidden"
               onChange={(e) => {
                 if (e.target.files) addFiles(e.target.files)
@@ -169,42 +178,55 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               }}
             />
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/12 text-orange-500 group-hover:scale-105 transition-transform">
-              <ImagePlus className="h-6 w-6" />
+              <FileUp className="h-6 w-6" />
             </div>
             <p className="text-sm font-medium text-[var(--text-primary)]">{t('uploadDropHint')}</p>
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-              PNG · JPEG · WebP · GIF · AVIF · SVG — Max {maxUploadMB} MB / file
+              PNG · JPG · WebP · HTML · PDF · MP4 · ZIP · JSON · Any File — Max {maxUploadMB} MB / file
             </p>
           </div>
 
-          {/* Staged Thumbnails */}
+          {/* Staged Files */}
           {staged.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {staged.map((item) => (
-                <div
-                  key={item.id}
-                  className="group relative flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
-                >
-                  <img
-                    src={item.preview}
-                    alt={item.file.name}
-                    className="h-11 w-11 shrink-0 rounded-lg object-cover bg-black/20"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-[var(--text-primary)]">{item.file.name}</p>
-                    <p className="font-mono-num text-[11px] text-[var(--text-muted)]">
-                      {formatBytes(item.file.size)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeItem(item.id)}
-                    className="rounded-md p-1 text-[var(--text-muted)] hover:bg-rose-500/15 hover:text-rose-500 transition-colors"
+              {staged.map((item) => {
+                const ext = item.file.name.includes('.') ? item.file.name.split('.').pop() || '' : ''
+                const kind = getFileKind(item.file.type, ext)
+                const style = FILE_KIND_STYLES[kind]
+                return (
+                  <div
+                    key={item.id}
+                    className="group relative flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+                    {item.isImage && item.preview ? (
+                      <img
+                        src={item.preview}
+                        alt={item.file.name}
+                        className="h-11 w-11 shrink-0 rounded-lg object-cover bg-black/10"
+                      />
+                    ) : (
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${style.badgeBg} ${style.badgeText}`}
+                      >
+                        <FileKindIcon kind={kind} className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-[var(--text-primary)]">{item.file.name}</p>
+                      <p className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                        {formatBytes(item.file.size)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="rounded-md p-1 text-[var(--text-muted)] hover:bg-rose-500/15 hover:text-rose-500 transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           )}
 
@@ -236,7 +258,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 type="text"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="design, ui, cover"
+                placeholder="design, html, docs"
                 className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-orange-500 focus:outline-none"
               />
             </div>
@@ -246,7 +268,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <div className="flex items-center gap-2.5">
-                <Sparkles className="h-4 w-4 text-orange-500" />
+                <Sparkles className="h-4 w-4 shrink-0 text-orange-500" />
                 <span className="text-sm text-[var(--text-primary)]">{t('convertWebp')}</span>
               </div>
               <input

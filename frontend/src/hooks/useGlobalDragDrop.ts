@@ -43,11 +43,9 @@ export function useGlobalDragDrop(enabled: boolean, onFiles: (files: File[]) => 
       setIsDragging(false)
       const list = e.dataTransfer?.files
       if (!list || list.length === 0) return
-      const images = Array.from(list).filter(
-        (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|svg|ico|bmp)$/i.test(f.name)
-      )
-      if (images.length > 0) {
-        onFiles(images)
+      const files = Array.from(list).filter((f) => f.size > 0 || f.name !== '')
+      if (files.length > 0) {
+        onFiles(files)
       }
     }
 

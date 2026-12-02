@@ -1,5 +1,6 @@
 import type { CopyFormat, ImageItem } from '../types'
 import { withBase } from './base'
+import { getFileKind } from './fileType'
 
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B'
@@ -22,16 +23,33 @@ export function formatDate(iso: string, locale: 'zh' | 'en' = 'zh'): string {
 }
 
 export function formatLink(img: ImageItem, format: CopyFormat): string {
-  const url = img.public_url || `${window.location.origin}${img.proxy_url}`
-  const alt = img.filename.replace(/[\[\]]/g, '')
+  const url = img.public_url || `${window.location.origin}${withBase(img.proxy_url)}`
+  const label = img.filename.replace(/[\[\]]/g, '')
+  const safeAttr = label.replace(/"/g, '&quot;')
+  const kind = getFileKind(img.mime_type, img.extension)
+
+  if (format === 'url') return url
+
+  if (kind === 'image') {
+    switch (format) {
+      case 'markdown':
+        return `![${label}](${url})`
+      case 'html':
+        return `<img src="${url}" alt="${safeAttr}" />`
+      case 'bbcode':
+        return `[img]${url}[/img]`
+    }
+  }
+
   switch (format) {
     case 'markdown':
-      return `![${alt}](${url})`
+      return `[${label}](${url})`
     case 'html':
-      return `<img src="${url}" alt="${alt.replace(/"/g, '&quot;')}" />`
+      if (kind === 'video') return `<video src="${url}" controls></video>`
+      if (kind === 'audio') return `<audio src="${url}" controls></audio>`
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer">${safeAttr}</a>`
     case 'bbcode':
-      return `[img]${url}[/img]`
-    case 'url':
+      return `[url=${url}]${label}[/url]`
     default:
       return url
   }

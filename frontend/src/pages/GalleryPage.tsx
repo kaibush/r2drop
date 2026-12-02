@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
 import { copyText, formatBytes, formatLink, maybeConvertToWebP } from '../lib/format'
+import { getFileKind, isImageFileObj } from '../lib/fileType'
+import type { TranslationKey } from '../i18n'
 import type {
   Album,
   CopyFormat,
@@ -64,7 +66,15 @@ interface GalleryPageProps {
 
 type NavScope = { type: 'all' } | { type: 'starred' } | { type: 'uncategorized' } | { type: 'album'; id: string }
 
-const FORMAT_FILTERS = ['all', 'png', 'jpg', 'webp', 'gif', 'svg', 'avif'] as const
+const CATEGORY_FILTERS: { id: string; labelKey: TranslationKey }[] = [
+  { id: 'all', labelKey: 'allFormats' },
+  { id: 'image', labelKey: 'catImage' },
+  { id: 'html', labelKey: 'catHtml' },
+  { id: 'document', labelKey: 'catDocument' },
+  { id: 'video', labelKey: 'catVideo' },
+  { id: 'audio', labelKey: 'catAudio' },
+  { id: 'archive', labelKey: 'catArchive' },
+]
 
 export const GalleryPage: React.FC<GalleryPageProps> = ({
   user,
@@ -224,7 +234,7 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
       const newTasks: UploadTask[] = rawFiles.map((file) => ({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         file,
-        previewUrl: URL.createObjectURL(file),
+        previewUrl: isImageFileObj(file) ? URL.createObjectURL(file) : '',
         filename: file.name,
         size: file.size,
         progress: 0,
@@ -272,12 +282,18 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
               )
             )
 
-            // Prepend immediately if it matches current view scope
+            // Prepend immediately if it matches current view scope & category filter
             const matchesScope =
               scope.type === 'all' ||
               (scope.type === 'uncategorized' && !img.album_id) ||
               (scope.type === 'album' && img.album_id === scope.id)
-            if (matchesScope && !debouncedQuery && (formatFilter === 'all' || formatFilter === img.extension)) {
+            const kind = getFileKind(img.mime_type, img.extension)
+            const matchesFormat =
+              formatFilter === 'all' ||
+              formatFilter === img.extension ||
+              formatFilter === kind ||
+              (formatFilter === 'document' && (kind === 'pdf' || kind === 'code'))
+            if (matchesScope && !debouncedQuery && matchesFormat) {
               setImages((prev) => [img, ...prev])
               setTotal((n) => n + 1)
             }
@@ -863,18 +879,18 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
             </div>
 
             <div className="flex items-center gap-1 overflow-x-auto">
-              {FORMAT_FILTERS.map((fmt) => (
+              {CATEGORY_FILTERS.map((cat) => (
                 <button
-                  key={fmt}
+                  key={cat.id}
                   type="button"
-                  onClick={() => setFormatFilter(fmt)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                    formatFilter === fmt
+                  onClick={() => setFormatFilter(cat.id)}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors ${
+                    formatFilter === cat.id
                       ? 'bg-orange-500 text-white shadow-sm'
                       : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {fmt === 'all' ? t('allFormats') : fmt}
+                  {t(cat.labelKey)}
                 </button>
               ))}
             </div>
@@ -915,7 +931,6 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept="image/*"
                 className="hidden"
                 onChange={(e) => {
                   if (e.target.files) void enqueueUploads(Array.from(e.target.files))
@@ -1091,14 +1106,18 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
         defaultCopyFormat={defaultCopyFormat}
         onClearFinished={() =>
           setUploadTasks((prev) => {
-            prev.filter((x) => x.status === 'done' || x.status === 'error').forEach((x) => URL.revokeObjectURL(x.previewUrl))
+            prev
+              .filter((x) => x.status === 'done' || x.status === 'error')
+              .forEach((x) => {
+                if (x.previewUrl) URL.revokeObjectURL(x.previewUrl)
+              })
             return prev.filter((x) => x.status === 'queued' || x.status === 'uploading')
           })
         }
         onDismissTask={(id) =>
           setUploadTasks((prev) => {
             const found = prev.find((x) => x.id === id)
-            if (found) URL.revokeObjectURL(found.previewUrl)
+            if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl)
             return prev.filter((x) => x.id !== id)
           })
         }

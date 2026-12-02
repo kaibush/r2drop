@@ -418,10 +418,25 @@ func (d *DB) ListImages(f ImageFilter) ([]model.Image, int, error) {
 	}
 	if f.Format != "" && f.Format != "all" {
 		fmtNorm := strings.ToLower(strings.TrimPrefix(f.Format, "."))
-		if fmtNorm == "jpg" || fmtNorm == "jpeg" {
-			where = append(where, `(extension = 'jpg' OR extension = 'jpeg')`)
-		} else {
-			where = append(where, `extension = ?`)
+		switch fmtNorm {
+		case "image":
+			where = append(where, `LOWER(extension) IN ('png','jpg','jpeg','webp','gif','avif','svg','ico','bmp')`)
+		case "html":
+			where = append(where, `LOWER(extension) IN ('html','htm')`)
+		case "video":
+			where = append(where, `LOWER(extension) IN ('mp4','webm','mov','mkv','m4v')`)
+		case "audio":
+			where = append(where, `LOWER(extension) IN ('mp3','wav','ogg','flac','m4a','aac')`)
+		case "document":
+			where = append(where, `LOWER(extension) IN ('pdf','md','txt','json','xml','yaml','yml','csv','doc','docx','xls','xlsx','ppt','pptx','epub','css','js','mjs','cjs','ts','tsx','jsx','py','go','rs','java','c','cpp','sh','sql','toml','ini','log')`)
+		case "archive":
+			where = append(where, `LOWER(extension) IN ('zip','tar','gz','tgz','7z','rar','bz2','xz')`)
+		case "other":
+			where = append(where, `LOWER(extension) NOT IN ('png','jpg','jpeg','webp','gif','avif','svg','ico','bmp')`)
+		case "jpg", "jpeg":
+			where = append(where, `LOWER(extension) IN ('jpg','jpeg')`)
+		default:
+			where = append(where, `LOWER(extension) = ?`)
 			args = append(args, fmtNorm)
 		}
 	}

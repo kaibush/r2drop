@@ -139,7 +139,7 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	if title := strings.TrimSpace(req.SiteTitle); title != "" {
 		kv["site_title"] = title
 	}
-	if req.MaxUploadMB >= 1 && req.MaxUploadMB <= 200 {
+	if req.MaxUploadMB >= 1 && req.MaxUploadMB <= 500 {
 		kv["max_upload_mb"] = strconv.Itoa(req.MaxUploadMB)
 	}
 	switch req.DefaultCopyFmt {

@@ -453,7 +453,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       <input
                         type="number"
                         min={1}
-                        max={200}
+                        max={500}
                         value={settings.max_upload_mb}
                         onChange={(e) =>
                           setSettings({ ...settings, max_upload_mb: Math.max(1, Number(e.target.value) || 25) })

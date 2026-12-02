@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Download, Eye, Star, Trash2 } from 'lucide-react'
 import type { CopyFormat, ImageItem, ViewMode } from '../../types'
 import { copyText, formatBytes, formatDate, formatLink, imageDisplaySrc, triggerDownload } from '../../lib/format'
+import { FILE_KIND_STYLES, getFileKind, isImageItem } from '../../lib/fileType'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../hooks/useToast'
+import { FileKindIcon } from '../ui/FileKindIcon'
 import { ImageCard } from './ImageCard'
 
 interface GalleryViewProps {
@@ -50,7 +52,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const { toast } = useToast()
   const colCount = useColumnCount()
 
-  // Distribute items across shortest column using known image aspect ratios for smooth left-to-right ordering
   const masonryColumns = useMemo(() => {
     const cols: ImageItem[][] = Array.from({ length: colCount }, () => [])
     const heights = new Array<number>(colCount).fill(0)
@@ -61,7 +62,10 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         if (heights[i] < heights[minIdx]) minIdx = i
       }
       cols[minIdx].push(img)
-      const ratio = img.width > 0 && img.height > 0 ? Math.max(0.55, Math.min(2.2, img.width / img.height)) : 1.25
+      const ratio =
+        isImageItem(img) && img.width > 0 && img.height > 0
+          ? Math.max(0.55, Math.min(2.2, img.width / img.height))
+          : 4 / 3
       heights[minIdx] += 1 / ratio
     }
     return cols
@@ -85,6 +89,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {images.map((img) => {
                 const isSel = selectedIds.has(img.id)
+                const kind = getFileKind(img.mime_type, img.extension)
+                const style = FILE_KIND_STYLES[kind]
                 return (
                   <tr
                     key={img.id}
@@ -108,18 +114,26 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     )}
                     <td className="py-2.5 pl-4 pr-3">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={imageDisplaySrc(img)}
-                          alt={img.filename}
-                          loading="lazy"
-                          className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover bg-[var(--bg-elevated)]"
-                        />
+                        {kind === 'image' ? (
+                          <img
+                            src={imageDisplaySrc(img)}
+                            alt={img.filename}
+                            loading="lazy"
+                            className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover bg-[var(--bg-elevated)]"
+                          />
+                        ) : (
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] ${style.badgeBg} ${style.badgeText}`}
+                          >
+                            <FileKindIcon kind={kind} className="h-5 w-5" />
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="truncate font-medium text-[var(--text-primary)] max-w-[220px] sm:max-w-xs">
                               {img.filename}
                             </span>
-                            <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase text-[var(--text-muted)]">
+                            <span className={`rounded px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase ${style.badgeBg} ${style.badgeText}`}>
                               {img.extension}
                             </span>
                           </div>
@@ -130,7 +144,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)] hidden sm:table-cell">
-                      {img.width > 0 ? `${img.width} × ${img.height}` : '—'}
+                      {img.width > 0 ? `${img.width} × ${img.height}` : img.mime_type.split(';')[0]}
                     </td>
                     <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)]">
                       {formatBytes(img.size)}

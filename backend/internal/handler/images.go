@@ -96,7 +96,7 @@ func (h *Handler) UploadImages(w http.ResponseWriter, r *http.Request) {
 		fileHeaders = append(fileHeaders, r.MultipartForm.File["files"]...)
 	}
 	if len(fileHeaders) == 0 {
-		writeError(w, http.StatusBadRequest, "no image file provided (use field name 'file' or 'files')")
+		writeError(w, http.StatusBadRequest, "no file provided (use field name 'file' or 'files')")
 		return
 	}
 
@@ -386,9 +386,17 @@ func (h *Handler) serveImageObject(w http.ResponseWriter, r *http.Request, asAtt
 	}
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 
-	// Prevent active script execution when serving SVG inline
-	if ct == "image/svg+xml" {
+	// Isolate active web formats when served via same-origin proxy so uploaded HTML/SVG
+	// can never execute scripts in the R2Drop admin origin (direct R2 CDN links remain untouched).
+	baseCT := strings.ToLower(ct)
+	if idx := strings.Index(baseCT, ";"); idx != -1 {
+		baseCT = strings.TrimSpace(baseCT[:idx])
+	}
+	switch baseCT {
+	case "image/svg+xml":
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	case "text/html", "application/xhtml+xml", "application/xml", "text/xml", "application/javascript", "text/javascript":
+		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
 
 	if asAttachment {

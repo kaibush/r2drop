@@ -2,8 +2,10 @@ import React, { useState } from 'react'
 import { Check, Copy, Download, Eye, Star, Trash2 } from 'lucide-react'
 import type { CopyFormat, ImageItem } from '../../types'
 import { copyText, formatBytes, formatLink, imageDisplaySrc, triggerDownload } from '../../lib/format'
+import { FILE_KIND_STYLES, getFileKind } from '../../lib/fileType'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../hooks/useToast'
+import { FileKindIcon } from '../ui/FileKindIcon'
 
 interface ImageCardProps {
   image: ImageItem
@@ -33,6 +35,10 @@ export const ImageCard: React.FC<ImageCardProps> = ({
   const [loaded, setLoaded] = useState(false)
   const [copied, setCopied] = useState(false)
 
+  const kind = getFileKind(image.mime_type, image.extension)
+  const isImage = kind === 'image'
+  const style = FILE_KIND_STYLES[kind]
+
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     const ok = await copyText(formatLink(image, defaultCopyFormat))
@@ -56,9 +62,8 @@ export const ImageCard: React.FC<ImageCardProps> = ({
     }
   }
 
-  // Clamp extreme aspect ratios in masonry mode so ultra-tall/wide screenshots still look balanced
   const aspectRatio =
-    mode === 'masonry' && image.width > 0 && image.height > 0
+    mode === 'masonry' && isImage && image.width > 0 && image.height > 0
       ? Math.max(0.55, Math.min(2.2, image.width / image.height))
       : undefined
 
@@ -68,29 +73,53 @@ export const ImageCard: React.FC<ImageCardProps> = ({
       className={`group relative cursor-pointer overflow-hidden rounded-2xl border bg-[var(--bg-surface)] transition-all duration-200 ${
         selected
           ? 'border-orange-500 ring-2 ring-orange-500/35'
-          : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-xl hover:shadow-black/15'
+          : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-xl hover:shadow-black/10'
       }`}
     >
-      {/* Image Canvas */}
+      {/* Visual Stage */}
       <div
         className={`relative w-full overflow-hidden bg-[var(--bg-elevated)] ${
-          mode === 'grid' ? 'aspect-[4/3]' : ''
+          mode === 'grid' || !isImage ? 'aspect-[4/3]' : ''
         }`}
-        style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : mode === 'masonry' ? { minHeight: '160px' } : undefined}
+        style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : isImage && mode === 'masonry' ? { minHeight: '160px' } : undefined}
       >
-        {!loaded && (
-          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-hover)]" />
+        {isImage ? (
+          <>
+            {!loaded && (
+              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-hover)]" />
+            )}
+            <img
+              src={imageDisplaySrc(image)}
+              alt={image.filename}
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setLoaded(true)}
+              className={`h-full w-full object-cover transition-all duration-300 ${
+                loaded ? 'opacity-100' : 'opacity-0'
+              } group-hover:scale-[1.03]`}
+            />
+          </>
+        ) : (
+          /* Tactile Editorial Card for HTML, PDF, Video, Audio, Code, Archives & Arbitrary Files */
+          <div className={`relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${style.cardTint} p-5 text-center`}>
+            <div
+              className={`flex h-14 w-14 items-center justify-center rounded-2xl ${style.badgeBg} ${style.badgeText} ring-1 ${style.ringColor} shadow-sm transition-transform duration-200 group-hover:scale-105`}
+            >
+              <FileKindIcon kind={kind} className="h-7 w-7" />
+            </div>
+            <span
+              className={`mt-3 rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider ${style.badgeBg} ${style.badgeText}`}
+            >
+              .{image.extension || 'file'}
+            </span>
+            <p className="mt-2 w-full truncate px-2 text-xs font-semibold text-[var(--text-primary)]">
+              {image.filename}
+            </p>
+            <span className="mt-0.5 font-mono-num text-[11px] text-[var(--text-muted)]">
+              {formatBytes(image.size)}
+            </span>
+          </div>
         )}
-        <img
-          src={imageDisplaySrc(image)}
-          alt={image.filename}
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          className={`h-full w-full transition-all duration-300 ${
-            mode === 'grid' ? 'object-cover' : 'object-cover'
-          } ${loaded ? 'opacity-100' : 'opacity-0'} group-hover:scale-[1.03]`}
-        />
 
         {/* Top-left selection / format badge */}
         <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
@@ -110,11 +139,11 @@ export const ImageCard: React.FC<ImageCardProps> = ({
               >
                 <Check className="h-3.5 w-3.5 stroke-[3]" />
               </button>
-            ) : (
+            ) : isImage ? (
               <span className="rounded-md bg-black/55 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wide text-white/90 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
                 {image.extension}
               </span>
-            )}
+            ) : null}
           </div>
 
           {/* Star badge */}
@@ -139,8 +168,8 @@ export const ImageCard: React.FC<ImageCardProps> = ({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/45 to-transparent p-3 pt-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           <p className="truncate text-xs font-medium text-white drop-shadow-sm">{image.filename}</p>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="font-mono-num text-[10px] text-white/70">
-              {image.width > 0 ? `${image.width}×${image.height} · ` : ''}
+            <span className="font-mono-num text-[10px] text-white/75">
+              {isImage && image.width > 0 ? `${image.width}×${image.height} · ` : ''}
               {formatBytes(image.size)}
             </span>
 

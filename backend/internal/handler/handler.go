@@ -67,7 +67,7 @@ func (h *Handler) LoadAppSettings(includeSecret bool) (model.AppSettings, error)
 	}
 
 	maxUploadMB := int(h.Cfg.MaxUploadBytes / (1024 * 1024))
-	if v, err := strconv.Atoi(raw["max_upload_mb"]); err == nil && v > 0 && v <= 200 {
+	if v, err := strconv.Atoi(raw["max_upload_mb"]); err == nil && v > 0 && v <= 500 {
 		maxUploadMB = v
 	}
 

@@ -3,9 +3,13 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Copy,
   Download,
   ExternalLink,
+  Globe,
+  Loader2,
+  Maximize2,
   PanelRight,
   RotateCw,
   Save,
@@ -15,12 +19,13 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-  Maximize2,
 } from 'lucide-react'
 import type { Album, CopyFormat, ImageItem } from '../../types'
 import { copyText, formatBytes, formatDate, formatLink, imageDisplaySrc, triggerDownload } from '../../lib/format'
+import { FILE_KIND_STYLES, getFileKind, isTextPreviewable } from '../../lib/fileType'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../hooks/useToast'
+import { FileKindIcon } from '../ui/FileKindIcon'
 
 interface ImageLightboxProps {
   images: ImageItem[]
@@ -38,6 +43,8 @@ const COPY_FORMATS: { id: CopyFormat; label: string }[] = [
   { id: 'html', label: 'HTML' },
   { id: 'bbcode', label: 'BBCode' },
 ]
+
+const MAX_TEXT_PREVIEW_BYTES = 512 * 1024 // 512 KB cap for smooth browser text preview
 
 export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   images,
@@ -67,6 +74,15 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const [editTags, setEditTags] = useState('')
   const [saving, setSaving] = useState(false)
 
+  // Text / HTML preview state
+  const [htmlMode, setHtmlMode] = useState<'preview' | 'code'>('preview')
+  const [textContent, setTextContent] = useState<string>('')
+  const [textLoading, setTextLoading] = useState(false)
+  const [textTruncated, setTextTruncated] = useState(false)
+
+  const kind = image ? getFileKind(image.mime_type, image.extension) : 'file'
+  const isImage = kind === 'image'
+
   useEffect(() => {
     if (!image) return
     setZoom(1)
@@ -75,6 +91,38 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
     setEditName(image.filename)
     setEditAlbum(image.album_id)
     setEditTags((image.tags || []).join(', '))
+    setHtmlMode('preview')
+    setTextContent('')
+    setTextTruncated(false)
+
+    if (!isTextPreviewable(image)) {
+      setTextLoading(false)
+      return
+    }
+
+    if (image.size > MAX_TEXT_PREVIEW_BYTES) {
+      setTextTruncated(true)
+      setTextLoading(false)
+      return
+    }
+
+    let cancelled = false
+    setTextLoading(true)
+    fetch(imageDisplaySrc(image), { credentials: 'include' })
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((txt) => {
+        if (!cancelled) setTextContent(txt)
+      })
+      .catch(() => {
+        if (!cancelled) setTextContent('')
+      })
+      .finally(() => {
+        if (!cancelled) setTextLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [image?.id])
 
   useEffect(() => {
@@ -91,11 +139,11 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
         onNavigate(currentIndex - 1)
       } else if (e.key === 'ArrowRight' && currentIndex < images.length - 1) {
         onNavigate(currentIndex + 1)
-      } else if (e.key === '+' || e.key === '=') {
+      } else if (isImage && (e.key === '+' || e.key === '=')) {
         setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))
-      } else if (e.key === '-') {
+      } else if (isImage && e.key === '-') {
         setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))
-      } else if (e.key === '0') {
+      } else if (isImage && e.key === '0') {
         setZoom(1)
         setRotation(0)
         setPan({ x: 0, y: 0 })
@@ -109,10 +157,11 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [image, currentIndex, images.length, copyFmt, onClose, onNavigate])
+  }, [image, isImage, currentIndex, images.length, copyFmt, onClose, onNavigate])
 
   if (!image) return null
 
+  const style = FILE_KIND_STYLES[kind]
   const hasChanges =
     editName.trim() !== image.filename ||
     editAlbum !== image.album_id ||
@@ -148,6 +197,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   }
 
   const handleWheel = (e: React.WheelEvent) => {
+    if (!isImage) return
     e.preventDefault()
     const delta = e.deltaY < 0 ? 0.18 : -0.18
     setZoom((z) => {
@@ -158,6 +208,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   }
 
   const linkPreview = formatLink(image, copyFmt)
+  const srcUrl = imageDisplaySrc(image)
 
   return (
     <div className="fixed inset-0 z-[75] flex flex-col bg-[#F8F8FA]/97 dark:bg-[#070709]/96 text-[var(--text-primary)] backdrop-blur-2xl animate-fade-in">
@@ -171,52 +222,90 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             {image.filename}
           </h3>
           <span className="hidden md:inline font-mono-num text-xs text-[var(--text-muted)]">
-            {image.width > 0 ? `${image.width}×${image.height}` : ''} · {formatBytes(image.size)}
+            {isImage && image.width > 0 ? `${image.width}×${image.height} · ` : `.${image.extension} · `}
+            {formatBytes(image.size)}
           </span>
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            title={t('zoomOut')}
-            onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}
-            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <span className="font-mono-num w-12 text-center text-xs text-[var(--text-secondary)] hidden sm:inline">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            title={t('zoomIn')}
-            onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))}
-            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            title={t('resetView')}
-            onClick={() => {
-              setZoom(1)
-              setRotation(0)
-              setPan({ x: 0, y: 0 })
-            }}
-            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <Maximize2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            title={t('rotate')}
-            onClick={() => setRotation((r) => (r + 90) % 360)}
-            className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <RotateCw className="h-4 w-4" />
-          </button>
+          {/* Image zoom/rotate controls */}
+          {isImage && (
+            <>
+              <button
+                type="button"
+                title={t('zoomOut')}
+                onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}
+                className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+              <span className="font-mono-num w-12 text-center text-xs text-[var(--text-secondary)] hidden sm:inline">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                title={t('zoomIn')}
+                onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))}
+                className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                title={t('resetView')}
+                onClick={() => {
+                  setZoom(1)
+                  setRotation(0)
+                  setPan({ x: 0, y: 0 })
+                }}
+                className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                title={t('rotate')}
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <RotateCw className="h-4 w-4" />
+              </button>
+              <div className="mx-1.5 h-5 w-px bg-[var(--border-strong)]" />
+            </>
+          )}
 
-          <div className="mx-1.5 h-5 w-px bg-[var(--border-strong)]" />
+          {/* HTML Preview vs Source toggle */}
+          {kind === 'html' && !textTruncated && (
+            <>
+              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => setHtmlMode('preview')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    htmlMode === 'preview'
+                      ? 'bg-orange-500 text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t('htmlPreviewMode')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHtmlMode('code')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    htmlMode === 'code'
+                      ? 'bg-orange-500 text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t('sourceCodeMode')}</span>
+                </button>
+              </div>
+              <div className="mx-1 h-5 w-px bg-[var(--border-strong)]" />
+            </>
+          )}
 
           <button
             type="button"
@@ -239,7 +328,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             <Download className="h-4 w-4" />
           </button>
           <a
-            href={image.public_url || image.proxy_url}
+            href={image.public_url || srcUrl}
             target="_blank"
             rel="noopener noreferrer"
             title={t('openOriginal')}
@@ -271,12 +360,12 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
       {/* Main Workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Image Stage */}
+        {/* Preview Stage */}
         <div
-          className="relative flex flex-1 items-center justify-center overflow-hidden select-none"
+          className="relative flex flex-1 items-center justify-center overflow-hidden p-4 sm:p-6"
           onWheel={handleWheel}
           onMouseDown={(e) => {
-            if (zoom <= 1) return
+            if (!isImage || zoom <= 1) return
             setDragging(true)
             dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y }
           }}
@@ -287,6 +376,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           onMouseUp={() => setDragging(false)}
           onMouseLeave={() => setDragging(false)}
           onDoubleClick={() => {
+            if (!isImage) return
             if (zoom === 1) setZoom(2)
             else {
               setZoom(1)
@@ -320,25 +410,159 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             </button>
           )}
 
-          {/* Checkerboard frame for PNG/SVG/WebP transparency clarity */}
-          <div
-            className={`relative max-h-[82%] max-w-[88%] rounded-xl overflow-hidden shadow-2xl ring-1 ring-[var(--border-subtle)] ${
-              image.extension === 'png' || image.extension === 'svg' || image.extension === 'webp'
-                ? 'bg-checkerboard'
-                : ''
-            } ${zoom > 1 ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'}`}
-            style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg)`,
-              transition: dragging ? 'none' : 'transform 160ms cubic-bezier(0.2, 0, 0, 1)',
-            }}
-          >
-            <img
-              src={imageDisplaySrc(image)}
-              alt={image.filename}
-              draggable={false}
-              className="block max-h-[75vh] max-w-[82vw] object-contain"
-            />
-          </div>
+          {/* 1. Image Viewer */}
+          {isImage && (
+            <div
+              className={`relative max-h-[82%] max-w-[88%] rounded-xl overflow-hidden shadow-2xl ring-1 ring-[var(--border-subtle)] select-none ${
+                image.extension === 'png' || image.extension === 'svg' || image.extension === 'webp'
+                  ? 'bg-checkerboard'
+                  : ''
+              } ${zoom > 1 ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'}`}
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg)`,
+                transition: dragging ? 'none' : 'transform 160ms cubic-bezier(0.2, 0, 0, 1)',
+              }}
+            >
+              <img
+                src={srcUrl}
+                alt={image.filename}
+                draggable={false}
+                className="block max-h-[75vh] max-w-[82vw] object-contain"
+              />
+            </div>
+          )}
+
+          {/* 2. HTML Interactive Sandboxed Preview OR Source Code */}
+          {kind === 'html' && (
+            <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-4 py-2 text-xs text-[var(--text-muted)]">
+                <span className="truncate">{t('sandboxNotice')}</span>
+                {htmlMode === 'code' && textContent && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await copyText(textContent)) toast(t('copySuccess'))
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-orange-500"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>{t('copyCode')}</span>
+                  </button>
+                )}
+              </div>
+              {textLoading ? (
+                <div className="flex flex-1 items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-orange-500" />
+                </div>
+              ) : htmlMode === 'preview' && !textTruncated ? (
+                <iframe
+                  title={image.filename}
+                  sandbox="allow-scripts"
+                  srcDoc={textContent}
+                  className="h-full w-full flex-1 bg-white"
+                />
+              ) : (
+                <pre className="font-mono-num flex-1 overflow-auto p-5 text-xs leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                  {textTruncated ? `File is larger than 512 KB (${formatBytes(image.size)}). Click "Open Original" or "Download" to inspect.` : textContent}
+                </pre>
+              )}
+            </div>
+          )}
+
+          {/* 3. Text / Code / Markdown / JSON Viewer */}
+          {kind === 'code' && (
+            <div className="flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-4 py-2.5">
+                <span className="font-mono-num text-xs font-medium text-[var(--text-secondary)]">
+                  {image.filename} · {formatBytes(image.size)}
+                </span>
+                {textContent && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await copyText(textContent)) toast(t('copySuccess'))
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-orange-500"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>{t('copyCode')}</span>
+                  </button>
+                )}
+              </div>
+              {textLoading ? (
+                <div className="flex flex-1 items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-orange-500" />
+                </div>
+              ) : (
+                <pre className="font-mono-num flex-1 overflow-auto p-5 text-xs leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                  {textTruncated ? `File is larger than 512 KB (${formatBytes(image.size)}). Click "Download" to view locally.` : textContent}
+                </pre>
+              )}
+            </div>
+          )}
+
+          {/* 4. Video Player */}
+          {kind === 'video' && (
+            <div className="max-h-[82vh] max-w-[85vw] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-black shadow-2xl">
+              <video src={srcUrl} controls className="max-h-[78vh] max-w-[82vw]" />
+            </div>
+          )}
+
+          {/* 5. Audio Player */}
+          {kind === 'audio' && (
+            <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center shadow-2xl">
+              <div className={`mb-5 flex h-20 w-20 items-center justify-center rounded-3xl ${style.badgeBg} ${style.badgeText} ring-1 ${style.ringColor}`}>
+                <FileKindIcon kind="audio" className="h-10 w-10" />
+              </div>
+              <h4 className="w-full truncate text-base font-semibold text-[var(--text-primary)]">{image.filename}</h4>
+              <p className="mt-1 font-mono-num text-xs text-[var(--text-muted)]">{formatBytes(image.size)}</p>
+              <audio src={srcUrl} controls className="mt-6 w-full" />
+            </div>
+          )}
+
+          {/* 6. PDF Viewer */}
+          {kind === 'pdf' && (
+            <div className="h-full w-full max-w-5xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl">
+              <iframe title={image.filename} src={srcUrl} className="h-full w-full" />
+            </div>
+          )}
+
+          {/* 7. Archive / Binary Generic File Card */}
+          {(kind === 'archive' || kind === 'file') && (
+            <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-9 text-center shadow-2xl">
+              <div className={`mb-5 flex h-20 w-20 items-center justify-center rounded-3xl ${style.badgeBg} ${style.badgeText} ring-1 ${style.ringColor}`}>
+                <FileKindIcon kind={kind} className="h-10 w-10" />
+              </div>
+              <span className={`rounded-md px-2.5 py-0.5 font-mono-num text-xs font-bold uppercase ${style.badgeBg} ${style.badgeText}`}>
+                .{image.extension}
+              </span>
+              <h4 className="mt-3 w-full break-all text-base font-semibold text-[var(--text-primary)]">
+                {image.filename}
+              </h4>
+              <p className="mt-1 font-mono-num text-xs text-[var(--text-muted)]">
+                {formatBytes(image.size)} · {image.mime_type}
+              </p>
+              <div className="mt-6 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => triggerDownload(image)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 hover:bg-orange-400 transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{t('download')}</span>
+                </button>
+                <a
+                  href={image.public_url || srcUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  <span>{t('openOriginal')}</span>
+                </a>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Collapsible Inspector Sidebar */}
@@ -426,7 +650,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                     type="text"
                     value={editTags}
                     onChange={(e) => setEditTags(e.target.value)}
-                    placeholder="screenshot, docs"
+                    placeholder="screenshot, html, docs"
                     className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-orange-500 focus:outline-none"
                   />
                 </div>
@@ -445,19 +669,21 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
               {/* Technical Specs */}
               <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-4 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">{t('dimensions')}</span>
-                  <span className="font-mono-num text-[var(--text-primary)]">
-                    {image.width > 0 ? `${image.width} × ${image.height} px` : '—'}
-                  </span>
-                </div>
+                {isImage && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">{t('dimensions')}</span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {image.width > 0 ? `${image.width} × ${image.height} px` : '—'}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-muted)]">{t('fileSize')}</span>
                   <span className="font-mono-num text-[var(--text-primary)]">{formatBytes(image.size)}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">{t('mimeType')}</span>
-                  <span className="font-mono-num text-[var(--text-primary)]">{image.mime_type}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-[var(--text-muted)]">{t('mimeType')}</span>
+                  <span className="font-mono-num truncate text-[var(--text-primary)]">{image.mime_type}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-muted)]">{t('uploadedAt')}</span>
@@ -509,18 +735,26 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           {images.slice(Math.max(0, currentIndex - 10), Math.min(images.length, currentIndex + 11)).map((item) => {
             const idx = images.findIndex((x) => x.id === item.id)
             const active = idx === currentIndex
+            const itemKind = getFileKind(item.mime_type, item.extension)
+            const itemStyle = FILE_KIND_STYLES[itemKind]
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(idx)}
-                className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 transition-all ${
                   active
                     ? 'border-orange-500 scale-105 opacity-100 shadow-sm'
                     : 'border-transparent opacity-50 hover:opacity-85'
                 }`}
               >
-                <img src={imageDisplaySrc(item)} alt={item.filename} className="h-full w-full object-cover" />
+                {itemKind === 'image' ? (
+                  <img src={imageDisplaySrc(item)} alt={item.filename} className="h-full w-full object-cover" />
+                ) : (
+                  <div className={`flex h-full w-full items-center justify-center ${itemStyle.badgeBg} ${itemStyle.badgeText}`}>
+                    <FileKindIcon kind={itemKind} className="h-5 w-5" />
+                  </div>
+                )}
               </button>
             )
           })}

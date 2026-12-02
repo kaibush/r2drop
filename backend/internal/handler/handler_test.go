@@ -260,4 +260,58 @@ func TestEndToEndAuthRateLimitAndR2Upload(t *testing.T) {
 	if storedCount != 0 {
 		t.Fatalf("expected 0 objects in R2 after delete, got %d", storedCount)
 	}
+
+	// 8. Upload an HTML file and verify MIME detection, CSP sandbox on proxy, and category filtering
+	var htmlForm bytes.Buffer
+	hmw := multipart.NewWriter(&htmlForm)
+	hfw, _ := hmw.CreateFormFile("file", "demo-page.html")
+	_, _ = hfw.Write([]byte("<!DOCTYPE html><html><body><h1>Hello R2Drop</h1></body></html>"))
+	_ = hmw.Close()
+
+	hReq, _ := http.NewRequest(http.MethodPost, appSrv.URL+"/api/v1/images", &htmlForm)
+	hReq.Header.Set("Content-Type", hmw.FormDataContentType())
+	for _, c := range cookies {
+		hReq.AddCookie(c)
+	}
+	resp, err = http.DefaultClient.Do(hReq)
+	if err != nil || resp.StatusCode != http.StatusCreated {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("html upload failed (%d): %s", resp.StatusCode, string(b))
+	}
+	var htmlUp struct {
+		Image model.Image `json:"image"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&htmlUp)
+	resp.Body.Close()
+	if htmlUp.Image.Extension != "html" || !strings.HasPrefix(htmlUp.Image.MimeType, "text/html") {
+		t.Fatalf("unexpected html metadata: %+v", htmlUp.Image)
+	}
+
+	// Proxy serve of HTML must include CSP sandbox header
+	resp, err = http.Get(appSrv.URL + "/i/" + htmlUp.Image.ID)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("html proxy failed: %v status=%d", err, resp.StatusCode)
+	}
+	if !strings.Contains(resp.Header.Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("expected CSP sandbox header on HTML proxy, got %q", resp.Header.Get("Content-Security-Policy"))
+	}
+	resp.Body.Close()
+
+	// Filter by format=html returns the uploaded HTML file
+	listReq, _ := http.NewRequest(http.MethodGet, appSrv.URL+"/api/v1/images?format=html", nil)
+	for _, c := range cookies {
+		listReq.AddCookie(c)
+	}
+	resp, err = http.DefaultClient.Do(listReq)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("list html failed: %v", err)
+	}
+	var listRes struct {
+		Total int `json:"total"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&listRes)
+	resp.Body.Close()
+	if listRes.Total != 1 {
+		t.Fatalf("expected 1 html item in filtered list, got %d", listRes.Total)
+	}
 }

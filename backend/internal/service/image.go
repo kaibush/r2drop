@@ -10,6 +10,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"mime"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -22,8 +23,8 @@ import (
 )
 
 var (
-	ErrUnsupportedImageType = errors.New("unsupported image format; allowed: PNG, JPEG, WebP, GIF, AVIF, SVG, ICO, BMP")
-	ErrFileTooLarge         = errors.New("image file exceeds maximum allowed upload size")
+	ErrUnsupportedImageType = errors.New("unsupported file type")
+	ErrFileTooLarge         = errors.New("file exceeds maximum allowed upload size")
 	ErrEmptyFile            = errors.New("uploaded file is empty")
 )
 
@@ -36,7 +37,7 @@ type ImageMeta struct {
 	Size      int64
 }
 
-var allowedMimeToExt = map[string]string{
+var imageMimeToExt = map[string]string{
 	"image/png":                "png",
 	"image/jpeg":               "jpg",
 	"image/webp":               "webp",
@@ -48,15 +49,94 @@ var allowedMimeToExt = map[string]string{
 	"image/bmp":                "bmp",
 }
 
+var extToMime = map[string]string{
+	// Images
+	"png":  "image/png",
+	"jpg":  "image/jpeg",
+	"jpeg": "image/jpeg",
+	"webp": "image/webp",
+	"gif":  "image/gif",
+	"avif": "image/avif",
+	"svg":  "image/svg+xml",
+	"ico":  "image/x-icon",
+	"bmp":  "image/bmp",
+	// Web & Code & Text
+	"html": "text/html; charset=utf-8",
+	"htm":  "text/html; charset=utf-8",
+	"css":  "text/css; charset=utf-8",
+	"js":   "application/javascript; charset=utf-8",
+	"mjs":  "application/javascript; charset=utf-8",
+	"cjs":  "application/javascript; charset=utf-8",
+	"ts":   "text/plain; charset=utf-8",
+	"tsx":  "text/plain; charset=utf-8",
+	"jsx":  "text/plain; charset=utf-8",
+	"json": "application/json; charset=utf-8",
+	"md":   "text/markdown; charset=utf-8",
+	"txt":  "text/plain; charset=utf-8",
+	"log":  "text/plain; charset=utf-8",
+	"xml":  "application/xml; charset=utf-8",
+	"yaml": "text/yaml; charset=utf-8",
+	"yml":  "text/yaml; charset=utf-8",
+	"toml": "text/plain; charset=utf-8",
+	"ini":  "text/plain; charset=utf-8",
+	"csv":  "text/csv; charset=utf-8",
+	"sql":  "text/plain; charset=utf-8",
+	"sh":   "text/plain; charset=utf-8",
+	"py":   "text/plain; charset=utf-8",
+	"go":   "text/plain; charset=utf-8",
+	"rs":   "text/plain; charset=utf-8",
+	"java": "text/plain; charset=utf-8",
+	"c":    "text/plain; charset=utf-8",
+	"cpp":  "text/plain; charset=utf-8",
+	"h":    "text/plain; charset=utf-8",
+	// Video
+	"mp4":  "video/mp4",
+	"webm": "video/webm",
+	"mov":  "video/quicktime",
+	"mkv":  "video/x-matroska",
+	"m4v":  "video/x-m4v",
+	// Audio
+	"mp3":  "audio/mpeg",
+	"wav":  "audio/wav",
+	"ogg":  "audio/ogg",
+	"flac": "audio/flac",
+	"m4a":  "audio/mp4",
+	"aac":  "audio/aac",
+	// Documents
+	"pdf":  "application/pdf",
+	"doc":  "application/msword",
+	"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"xls":  "application/vnd.ms-excel",
+	"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	"ppt":  "application/vnd.ms-powerpoint",
+	"pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	"epub": "application/epub+zip",
+	// Archives & Fonts
+	"zip":   "application/zip",
+	"tar":   "application/x-tar",
+	"gz":    "application/gzip",
+	"tgz":   "application/gzip",
+	"7z":    "application/x-7z-compressed",
+	"rar":   "application/vnd.rar",
+	"bz2":   "application/x-bzip2",
+	"xz":    "application/x-xz",
+	"woff":  "font/woff",
+	"woff2": "font/woff2",
+	"ttf":   "font/ttf",
+	"otf":   "font/otf",
+}
+
 var (
 	svgWidthRe   = regexp.MustCompile(`(?i)\bwidth\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)`)
 	svgHeightRe  = regexp.MustCompile(`(?i)\bheight\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)`)
 	svgViewBoxRe = regexp.MustCompile(`(?i)\bviewBox\s*=\s*["']\s*[0-9.\-]+\s+[0-9.\-]+\s+([0-9.]+)\s+([0-9.]+)`)
 	unsafeNameRe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
+	safeExtRe    = regexp.MustCompile(`^[a-z0-9]{1,12}$`)
 )
 
-// InspectImage validates an uploaded image buffer by magic bytes, extracts dimensions, and computes SHA-256.
-func InspectImage(data []byte, originalName string, maxBytes int64) (*ImageMeta, error) {
+// InspectFile validates an uploaded file buffer, detects its MIME type & extension,
+// extracts dimensions for image formats, and computes SHA-256.
+func InspectFile(data []byte, originalName string, maxBytes int64) (*ImageMeta, error) {
 	if len(data) == 0 {
 		return nil, ErrEmptyFile
 	}
@@ -64,15 +144,15 @@ func InspectImage(data []byte, originalName string, maxBytes int64) (*ImageMeta,
 		return nil, ErrFileTooLarge
 	}
 
-	mimeType := detectMimeType(data, originalName)
-	ext, ok := allowedMimeToExt[mimeType]
-	if !ok {
-		return nil, fmt.Errorf("%w (detected: %s)", ErrUnsupportedImageType, mimeType)
+	mimeType, ext := detectFileType(data, originalName)
+
+	width, height := 0, 0
+	baseMime := stripMimeParams(mimeType)
+	if _, isImg := imageMimeToExt[baseMime]; isImg {
+		width, height = decodeDimensions(data, baseMime)
 	}
 
-	width, height := decodeDimensions(data, mimeType)
 	sum := sha256.Sum256(data)
-
 	return &ImageMeta{
 		MimeType:  mimeType,
 		Extension: ext,
@@ -83,38 +163,99 @@ func InspectImage(data []byte, originalName string, maxBytes int64) (*ImageMeta,
 	}, nil
 }
 
-func detectMimeType(data []byte, originalName string) string {
+// InspectImage is kept as a compatibility alias for InspectFile.
+func InspectImage(data []byte, originalName string, maxBytes int64) (*ImageMeta, error) {
+	return InspectFile(data, originalName, maxBytes)
+}
+
+func stripMimeParams(ct string) string {
+	if idx := strings.Index(ct, ";"); idx != -1 {
+		return strings.TrimSpace(strings.ToLower(ct[:idx]))
+	}
+	return strings.TrimSpace(strings.ToLower(ct))
+}
+
+func detectFileType(data []byte, originalName string) (mimeType, ext string) {
 	sniffLen := len(data)
 	if sniffLen > 512 {
 		sniffLen = 512
 	}
 	head := data[:sniffLen]
 
-	// AVIF ISOBMFF ftyp check ("ftypavif" or "ftypavis")
+	// Extract sanitized extension from filename if present
+	rawExt := strings.ToLower(strings.TrimPrefix(filepath.Ext(originalName), "."))
+	if !safeExtRe.MatchString(rawExt) {
+		rawExt = ""
+	}
+
+	// 1. AVIF ISOBMFF check
 	if len(data) >= 12 && string(data[4:8]) == "ftyp" {
 		brand := string(data[8:12])
-		if brand == "avif" || brand == "avis" || brand == "mif1" {
-			if bytes.Contains(head, []byte("avif")) || bytes.Contains(head, []byte("avis")) {
-				return "image/avif"
-			}
+		if (brand == "avif" || brand == "avis" || brand == "mif1") &&
+			(bytes.Contains(head, []byte("avif")) || bytes.Contains(head, []byte("avis"))) {
+			return "image/avif", "avif"
 		}
 	}
 
-	detected := http.DetectContentType(head)
-	if idx := strings.Index(detected, ";"); idx != -1 {
-		detected = strings.TrimSpace(detected[:idx])
+	detectedRaw := http.DetectContentType(head)
+	detectedBase := stripMimeParams(detectedRaw)
+
+	// 2. If magic bytes unmistakably identify a raster image, trust magic bytes
+	if imgExt, ok := imageMimeToExt[detectedBase]; ok {
+		return detectedBase, imgExt
 	}
 
-	// Detect SVG reliably from XML/text payload
-	if detected == "text/xml" || detected == "text/plain" || detected == "application/xml" || detected == "text/html" {
+	// 3. Detect SVG from XML/text payload
+	if detectedBase == "text/xml" || detectedBase == "text/plain" || detectedBase == "application/xml" || detectedBase == "text/html" {
 		trimmed := strings.TrimSpace(string(head))
 		lower := strings.ToLower(trimmed)
-		if strings.Contains(lower, "<svg") && (strings.HasSuffix(strings.ToLower(originalName), ".svg") || strings.HasPrefix(lower, "<svg") || strings.HasPrefix(lower, "<?xml")) {
-			return "image/svg+xml"
+		if strings.Contains(lower, "<svg") && (rawExt == "svg" || strings.HasPrefix(lower, "<svg") || strings.HasPrefix(lower, "<?xml")) {
+			return "image/svg+xml", "svg"
 		}
 	}
 
-	return detected
+	// 4. Honor well-known filename extensions (e.g. .html, .md, .json, .css, .js, .pdf, .mp4, .zip)
+	if rawExt != "" {
+		if mapped, ok := extToMime[rawExt]; ok {
+			normExt := rawExt
+			if normExt == "jpeg" {
+				normExt = "jpg"
+			}
+			return mapped, normExt
+		}
+		if stdMime := mime.TypeByExtension("." + rawExt); stdMime != "" {
+			return stdMime, rawExt
+		}
+		if detectedRaw != "" {
+			return detectedRaw, rawExt
+		}
+		return "application/octet-stream", rawExt
+	}
+
+	// 5. No filename extension: infer extension from detected MIME
+	switch detectedBase {
+	case "text/html":
+		return "text/html; charset=utf-8", "html"
+	case "application/pdf":
+		return "application/pdf", "pdf"
+	case "application/zip":
+		return "application/zip", "zip"
+	case "application/x-gzip":
+		return "application/gzip", "gz"
+	case "video/mp4":
+		return "video/mp4", "mp4"
+	case "video/webm":
+		return "video/webm", "webm"
+	case "audio/mpeg":
+		return "audio/mpeg", "mp3"
+	case "text/plain":
+		return "text/plain; charset=utf-8", "txt"
+	}
+
+	if detectedRaw == "" {
+		detectedRaw = "application/octet-stream"
+	}
+	return detectedRaw, "bin"
 }
 
 func decodeDimensions(data []byte, mimeType string) (int, int) {
@@ -168,7 +309,7 @@ func BuildObjectKey(template, originalName, ext string) string {
 	base := strings.TrimSuffix(filepath.Base(originalName), filepath.Ext(originalName))
 	base = sanitizeFilenameStem(base)
 	if base == "" {
-		base = "image"
+		base = "file"
 	}
 	if len(base) > 48 {
 		base = base[:48]
@@ -191,7 +332,7 @@ func BuildObjectKey(template, originalName, ext string) string {
 	for strings.Contains(key, "//") {
 		key = strings.ReplaceAll(key, "//", "/")
 	}
-	if !strings.HasSuffix(strings.ToLower(key), "."+ext) {
+	if ext != "" && !strings.HasSuffix(strings.ToLower(key), "."+ext) {
 		key = key + "." + ext
 	}
 	return key
@@ -209,9 +350,9 @@ func sanitizeFilenameStem(s string) string {
 func CleanDisplayName(originalName, ext string) string {
 	base := strings.TrimSpace(filepath.Base(originalName))
 	if base == "" || base == "." || base == "/" {
-		return fmt.Sprintf("paste-%s.%s", time.Now().Format("20060102-150405"), ext)
+		return fmt.Sprintf("upload-%s.%s", time.Now().Format("20060102-150405"), ext)
 	}
-	if filepath.Ext(base) == "" {
+	if filepath.Ext(base) == "" && ext != "" {
 		return base + "." + ext
 	}
 	return base

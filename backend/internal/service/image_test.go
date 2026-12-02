@@ -23,9 +23,9 @@ func makeTestPNG(w, h int) []byte {
 
 func TestInspectPNG(t *testing.T) {
 	data := makeTestPNG(120, 80)
-	meta, err := InspectImage(data, "screenshot.png", 5*1024*1024)
+	meta, err := InspectFile(data, "screenshot.png", 5*1024*1024)
 	if err != nil {
-		t.Fatalf("InspectImage failed: %v", err)
+		t.Fatalf("InspectFile failed: %v", err)
 	}
 	if meta.MimeType != "image/png" || meta.Extension != "png" {
 		t.Fatalf("unexpected mime/ext: %s / %s", meta.MimeType, meta.Extension)
@@ -38,9 +38,9 @@ func TestInspectPNG(t *testing.T) {
 	}
 }
 
-func TestInspectSVGAndRejectText(t *testing.T) {
+func TestInspectSVGAndGeneralFiles(t *testing.T) {
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><rect width="240" height="120"/></svg>`)
-	meta, err := InspectImage(svg, "logo.svg", 1024*1024)
+	meta, err := InspectFile(svg, "logo.svg", 1024*1024)
 	if err != nil {
 		t.Fatalf("SVG should be allowed: %v", err)
 	}
@@ -48,8 +48,35 @@ func TestInspectSVGAndRejectText(t *testing.T) {
 		t.Fatalf("unexpected SVG metadata: %+v", meta)
 	}
 
-	if _, err := InspectImage([]byte("hello plain text"), "readme.txt", 1024*1024); err == nil {
-		t.Fatal("expected plain text to be rejected")
+	html := []byte(`<!DOCTYPE html><html><body><h1>Demo</h1></body></html>`)
+	hMeta, err := InspectFile(html, "landing.html", 1024*1024)
+	if err != nil {
+		t.Fatalf("HTML should be allowed: %v", err)
+	}
+	if !strings.HasPrefix(hMeta.MimeType, "text/html") || hMeta.Extension != "html" {
+		t.Fatalf("unexpected HTML metadata: %+v", hMeta)
+	}
+
+	jsonBytes := []byte(`{"hello":"world"}`)
+	jMeta, err := InspectFile(jsonBytes, "config.json", 1024*1024)
+	if err != nil {
+		t.Fatalf("JSON should be allowed: %v", err)
+	}
+	if !strings.HasPrefix(jMeta.MimeType, "application/json") || jMeta.Extension != "json" {
+		t.Fatalf("unexpected JSON metadata: %+v", jMeta)
+	}
+
+	pdfBytes := []byte("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n")
+	pMeta, err := InspectFile(pdfBytes, "manual.pdf", 1024*1024)
+	if err != nil {
+		t.Fatalf("PDF should be allowed: %v", err)
+	}
+	if pMeta.MimeType != "application/pdf" || pMeta.Extension != "pdf" {
+		t.Fatalf("unexpected PDF metadata: %+v", pMeta)
+	}
+
+	if _, err := InspectFile(nil, "empty.bin", 1024); err != ErrEmptyFile {
+		t.Fatalf("expected ErrEmptyFile, got %v", err)
 	}
 }
 
