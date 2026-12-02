@@ -54,7 +54,7 @@ export const UploadTray: React.FC<UploadTrayProps> = ({
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-[65] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 backdrop-blur-xl shadow-2xl animate-slide-up">
+    <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-[65] sm:w-96 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 backdrop-blur-xl shadow-2xl animate-slide-up">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">

@@ -122,11 +122,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/35 dark:bg-black/70 backdrop-blur-sm p-4 animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-900/35 dark:bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl animate-slide-up"
+        className="flex max-h-[92dvh] sm:max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl animate-slide-up safe-pb"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -188,7 +188,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
           {/* Staged Files */}
           {staged.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
               {staged.map((item) => {
                 const ext = item.file.name.includes('.') ? item.file.name.split('.').pop() || '' : ''
                 const kind = getFileKind(item.file.type, ext)

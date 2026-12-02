@@ -703,6 +703,15 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
           </button>
           <button
             type="button"
+            onClick={toggleLocale}
+            title={locale === 'zh' ? 'English' : '中文'}
+            className="inline-flex sm:hidden items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>{locale === 'zh' ? 'EN' : '中'}</span>
+          </button>
+          <button
+            type="button"
             title={`${t('logout')} (${user.username})`}
             onClick={onLogout}
             className="rounded-xl p-2 text-[var(--text-muted)] hover:bg-rose-500/12 hover:text-rose-500 transition-colors"
@@ -739,43 +748,44 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Sticky Header */}
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-xl">
-          <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-xl">
+          <div className="flex h-14 sm:h-16 items-center gap-2 sm:gap-3 px-3 sm:px-6">
             <button
               type="button"
+              aria-label="Open menu"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[var(--text-secondary)] lg:hidden"
+              className="shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[var(--text-secondary)] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
             {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
+            <div className="relative flex-1 min-w-0 max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
               <input
                 ref={searchRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('searchPlaceholder')}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-10 pr-8 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-orange-500 focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-9 pr-7 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-orange-500 focus:outline-none transition-colors"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              {/* Sort */}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {/* Sort (desktop) */}
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="hidden sm:block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] focus:border-orange-500 focus:outline-none"
+                className="hidden md:block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] focus:border-orange-500 focus:outline-none"
               >
                 <option value="newest">{t('sortNewest')}</option>
                 <option value="oldest">{t('sortOldest')}</option>
@@ -784,7 +794,7 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
                 <option value="name">{t('sortName')}</option>
               </select>
 
-              {/* View Mode Switcher */}
+              {/* View Mode Switcher (desktop) */}
               <div className="hidden md:flex items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                 <button
                   type="button"
@@ -827,28 +837,29 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
               {/* Batch Select Toggle */}
               <button
                 type="button"
+                aria-label={t('selectMode')}
                 onClick={() => {
                   setSelectMode((v) => !v)
                   setSelectedIds(new Set())
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border p-2 sm:px-3 sm:py-2 text-xs font-medium transition-all ${
                   selectMode
                     ? 'border-orange-500 bg-orange-500/15 text-orange-500'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <CheckSquare className="h-3.5 w-3.5" />
+                <CheckSquare className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 <span className="hidden sm:inline">{selectMode ? t('exitSelect') : t('selectMode')}</span>
               </button>
 
-              {/* Locale & Theme */}
+              {/* Locale (desktop/tablet; moved to sidebar drawer on mobile for search room) */}
               <button
                 type="button"
                 onClick={toggleLocale}
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <Globe className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{locale === 'zh' ? 'EN' : '中文'}</span>
+                <span>{locale === 'zh' ? 'EN' : '中文'}</span>
               </button>
               <button
                 type="button"
@@ -861,30 +872,56 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
             </div>
           </div>
 
-          {/* Sub-bar: Title + Format Pills */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 sm:px-6 py-2.5">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                {scope.type === 'all'
-                  ? t('allImages')
-                  : scope.type === 'starred'
-                    ? t('starred')
-                    : scope.type === 'uncategorized'
-                      ? t('uncategorized')
-                      : activeAlbumName || t('albums')}
-              </h2>
-              <span className="font-mono-num rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
-                {total}
-              </span>
+          {/* Sub-bar: Title + Mobile Sort/View + Scrollable Category Pills */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-t border-[var(--border-subtle)] px-3 sm:px-6 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {scope.type === 'all'
+                    ? t('allImages')
+                    : scope.type === 'starred'
+                      ? t('starred')
+                      : scope.type === 'uncategorized'
+                        ? t('uncategorized')
+                        : activeAlbumName || t('albums')}
+                </h2>
+                <span className="font-mono-num shrink-0 rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
+                  {total}
+                </span>
+              </div>
+
+              {/* Mobile Sort + Grid/List Switcher */}
+              <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                <select
+                  aria-label="Sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs font-medium text-[var(--text-secondary)] focus:border-orange-500 focus:outline-none"
+                >
+                  <option value="newest">{t('sortNewest')}</option>
+                  <option value="oldest">{t('sortOldest')}</option>
+                  <option value="size_desc">{t('sortLargest')}</option>
+                  <option value="size_asc">{t('sortSmallest')}</option>
+                  <option value="name">{t('sortName')}</option>
+                </select>
+                <button
+                  type="button"
+                  aria-label="Switch view"
+                  onClick={() => changeViewMode(viewMode === 'list' ? 'masonry' : 'list')}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                >
+                  {viewMode === 'list' ? <LayoutGrid className="h-4 w-4" /> : <List className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
               {CATEGORY_FILTERS.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setFormatFilter(cat.id)}
-                  className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs sm:text-[11px] font-semibold tracking-wide transition-colors ${
                     formatFilter === cat.id
                       ? 'bg-orange-500 text-white shadow-sm'
                       : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
@@ -898,7 +935,7 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
         </header>
 
         {/* Main Gallery Body */}
-        <main className="flex-1 p-4 sm:p-6">
+        <main className="flex-1 p-3 sm:p-6 pb-24 lg:pb-6">
           {/* Unconfigured R2 Banner */}
           {!r2Configured && (
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-5 py-4">
@@ -1020,9 +1057,21 @@ export const GalleryPage: React.FC<GalleryPageProps> = ({
         </main>
       </div>
 
+      {/* Mobile Floating Upload Action Button */}
+      {!selectMode && uploadTasks.length === 0 && (
+        <button
+          type="button"
+          aria-label={t('uploadImages')}
+          onClick={() => setUploadModalOpen(true)}
+          className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xl shadow-orange-500/35 active:scale-95 transition-transform lg:hidden"
+        >
+          <CloudUpload className="h-6 w-6" />
+        </button>
+      )}
+
       {/* Floating Batch Action Bar */}
       {selectMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-4 py-2.5 shadow-2xl backdrop-blur-xl animate-slide-up">
+        <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:left-1/2 z-50 sm:-translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3 sm:px-4 py-2.5 shadow-2xl backdrop-blur-xl animate-slide-up">
           <span className="font-mono-num text-xs font-semibold text-orange-500 px-1.5">
             {t('selectedCount')} {selectedIds.size}
           </span>

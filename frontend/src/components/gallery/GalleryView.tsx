@@ -78,12 +78,12 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                {selectMode && <th className="w-10 py-3 pl-4"></th>}
-                <th className="py-3 pl-4 pr-3">{t('filename')}</th>
-                <th className="py-3 px-3 hidden sm:table-cell">{t('dimensions')}</th>
-                <th className="py-3 px-3">{t('fileSize')}</th>
-                <th className="py-3 px-3 hidden md:table-cell">{t('uploadedAt')}</th>
-                <th className="py-3 pl-3 pr-4 text-right">Actions</th>
+                {selectMode && <th className="w-9 py-3 pl-3 sm:pl-4"></th>}
+                <th className="py-3 pl-3 sm:pl-4 pr-2 sm:pr-3">{t('filename')}</th>
+                <th className="py-3 px-3 hidden md:table-cell">{t('dimensions')}</th>
+                <th className="py-3 px-3 hidden sm:table-cell">{t('fileSize')}</th>
+                <th className="py-3 px-3 hidden lg:table-cell">{t('uploadedAt')}</th>
+                <th className="py-3 pl-2 pr-3 sm:pr-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -100,7 +100,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     }`}
                   >
                     {selectMode && (
-                      <td className="py-2.5 pl-4">
+                      <td className="py-2.5 pl-3 sm:pl-4">
                         <div
                           className={`flex h-5 w-5 items-center justify-center rounded-md border ${
                             isSel
@@ -112,8 +112,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                         </div>
                       </td>
                     )}
-                    <td className="py-2.5 pl-4 pr-3">
-                      <div className="flex items-center gap-3">
+                    <td className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         {kind === 'image' ? (
                           <img
                             src={imageDisplaySrc(img)}
@@ -128,32 +128,35 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                             <FileKindIcon kind={kind} className="h-5 w-5" />
                           </div>
                         )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-medium text-[var(--text-primary)] max-w-[220px] sm:max-w-xs">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <span className="truncate font-medium text-[var(--text-primary)] max-w-[140px] sm:max-w-xs">
                               {img.filename}
                             </span>
-                            <span className={`rounded px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase ${style.badgeBg} ${style.badgeText}`}>
+                            <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase ${style.badgeBg} ${style.badgeText}`}>
                               {img.extension}
                             </span>
                           </div>
-                          <p className="truncate font-mono-num text-[11px] text-[var(--text-muted)] max-w-[240px] sm:max-w-md">
+                          <p className="sm:hidden font-mono-num text-[11px] text-[var(--text-muted)]">
+                            {formatBytes(img.size)}
+                          </p>
+                          <p className="hidden sm:block truncate font-mono-num text-[11px] text-[var(--text-muted)] max-w-md">
                             {img.key}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)] hidden sm:table-cell">
+                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)] hidden md:table-cell">
                       {img.width > 0 ? `${img.width} × ${img.height}` : img.mime_type.split(';')[0]}
                     </td>
-                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)]">
+                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-secondary)] hidden sm:table-cell">
                       {formatBytes(img.size)}
                     </td>
-                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-muted)] hidden md:table-cell">
+                    <td className="py-2.5 px-3 font-mono-num text-xs text-[var(--text-muted)] hidden lg:table-cell">
                       {formatDate(img.created_at, locale)}
                     </td>
-                    <td className="py-2.5 pl-3 pr-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="py-2.5 pl-2 pr-3 sm:pr-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-0.5 sm:gap-1">
                         <button
                           type="button"
                           title={t('copyLink')}
@@ -170,7 +173,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                           type="button"
                           title={t('preview')}
                           onClick={() => onPreview(img)}
-                          className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
+                          className="hidden sm:inline-flex rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
                         >
                           <Eye className="h-4 w-4" />
                         </button>
@@ -186,7 +189,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                           type="button"
                           title={img.starred ? t('unstar') : t('star')}
                           onClick={() => onToggleStar(img)}
-                          className={`rounded-lg p-1.5 transition-colors ${
+                          className={`hidden sm:inline-flex rounded-lg p-1.5 transition-colors ${
                             img.starred
                               ? 'text-amber-500'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-amber-500'

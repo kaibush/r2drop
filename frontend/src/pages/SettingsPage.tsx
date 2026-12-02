@@ -223,7 +223,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
         <div className="flex flex-col md:flex-row gap-6">
           {/* Side Tabs */}
-          <nav className="flex md:w-56 shrink-0 flex-row md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0">
+          <nav className="flex md:w-56 shrink-0 flex-row md:flex-col gap-1 overflow-x-auto no-scrollbar pb-1 md:pb-0">
             {tabs.map((item) => (
               <button
                 key={item.id}
