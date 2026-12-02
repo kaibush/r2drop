@@ -1,0 +1,22 @@
+# Runtime data & secrets
+data/
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+.secret
+.env
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Binaries & build artifacts
+bin/
+r2drop
+*.exe
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

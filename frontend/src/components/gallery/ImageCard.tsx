@@ -1,0 +1,194 @@
+import React, { useState } from 'react'
+import { Check, Copy, Download, Eye, Star, Trash2 } from 'lucide-react'
+import type { CopyFormat, ImageItem } from '../../types'
+import { copyText, formatBytes, formatLink, imageDisplaySrc, triggerDownload } from '../../lib/format'
+import { useI18n } from '../../i18n'
+import { useToast } from '../../hooks/useToast'
+
+interface ImageCardProps {
+  image: ImageItem
+  mode: 'masonry' | 'grid'
+  selected: boolean
+  selectMode: boolean
+  defaultCopyFormat: CopyFormat
+  onToggleSelect: (id: string, shiftKey: boolean) => void
+  onPreview: (img: ImageItem) => void
+  onToggleStar: (img: ImageItem) => void
+  onDelete: (img: ImageItem) => void
+}
+
+export const ImageCard: React.FC<ImageCardProps> = ({
+  image,
+  mode,
+  selected,
+  selectMode,
+  defaultCopyFormat,
+  onToggleSelect,
+  onPreview,
+  onToggleStar,
+  onDelete,
+}) => {
+  const { t } = useI18n()
+  const { toast } = useToast()
+  const [loaded, setLoaded] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const ok = await copyText(formatLink(image, defaultCopyFormat))
+    if (ok) {
+      setCopied(true)
+      toast(t('copySuccess'))
+      window.setTimeout(() => setCopied(false), 1500)
+    }
+  }
+
+  const handleDownload = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    triggerDownload(image)
+  }
+
+  const handleCardClick = (e: React.MouseEvent) => {
+    if (selectMode) {
+      onToggleSelect(image.id, e.shiftKey)
+    } else {
+      onPreview(image)
+    }
+  }
+
+  // Clamp extreme aspect ratios in masonry mode so ultra-tall/wide screenshots still look balanced
+  const aspectRatio =
+    mode === 'masonry' && image.width > 0 && image.height > 0
+      ? Math.max(0.55, Math.min(2.2, image.width / image.height))
+      : undefined
+
+  return (
+    <div
+      onClick={handleCardClick}
+      className={`group relative cursor-pointer overflow-hidden rounded-2xl border bg-[var(--bg-surface)] transition-all duration-200 ${
+        selected
+          ? 'border-orange-500 ring-2 ring-orange-500/35'
+          : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:shadow-xl hover:shadow-black/15'
+      }`}
+    >
+      {/* Image Canvas */}
+      <div
+        className={`relative w-full overflow-hidden bg-[var(--bg-elevated)] ${
+          mode === 'grid' ? 'aspect-[4/3]' : ''
+        }`}
+        style={aspectRatio ? { aspectRatio: `${aspectRatio}` } : mode === 'masonry' ? { minHeight: '160px' } : undefined}
+      >
+        {!loaded && (
+          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-hover)]" />
+        )}
+        <img
+          src={imageDisplaySrc(image)}
+          alt={image.filename}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className={`h-full w-full transition-all duration-300 ${
+            mode === 'grid' ? 'object-cover' : 'object-cover'
+          } ${loaded ? 'opacity-100' : 'opacity-0'} group-hover:scale-[1.03]`}
+        />
+
+        {/* Top-left selection / format badge */}
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            {(selectMode || selected) ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleSelect(image.id, e.shiftKey)
+                }}
+                className={`flex h-6 w-6 items-center justify-center rounded-lg border transition-all ${
+                  selected
+                    ? 'border-orange-500 bg-orange-500 text-white shadow'
+                    : 'border-white/50 bg-black/45 text-transparent hover:border-white backdrop-blur-md'
+                }`}
+              >
+                <Check className="h-3.5 w-3.5 stroke-[3]" />
+              </button>
+            ) : (
+              <span className="rounded-md bg-black/55 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wide text-white/90 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
+                {image.extension}
+              </span>
+            )}
+          </div>
+
+          {/* Star badge */}
+          <button
+            type="button"
+            title={image.starred ? t('unstar') : t('star')}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleStar(image)
+            }}
+            className={`pointer-events-auto flex h-7 w-7 items-center justify-center rounded-lg backdrop-blur-md transition-all ${
+              image.starred
+                ? 'bg-amber-500/90 text-white opacity-100 shadow-sm'
+                : 'bg-black/45 text-white/80 opacity-0 group-hover:opacity-100 hover:bg-black/70 hover:text-amber-400'
+            }`}
+          >
+            <Star className={`h-3.5 w-3.5 ${image.starred ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+
+        {/* Bottom hover overlay with quick actions */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/45 to-transparent p-3 pt-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <p className="truncate text-xs font-medium text-white drop-shadow-sm">{image.filename}</p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="font-mono-num text-[10px] text-white/70">
+              {image.width > 0 ? `${image.width}×${image.height} · ` : ''}
+              {formatBytes(image.size)}
+            </span>
+
+            {!selectMode && (
+              <div className="pointer-events-auto flex items-center gap-1">
+                <button
+                  type="button"
+                  title={t('copyLink')}
+                  onClick={handleCopy}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500 text-white shadow hover:bg-orange-400 transition-colors"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  title={t('preview')}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onPreview(image)
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white backdrop-blur-md hover:bg-white/25 transition-colors"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title={t('download')}
+                  onClick={handleDownload}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white backdrop-blur-md hover:bg-white/25 transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title={t('delete')}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDelete(image)
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white backdrop-blur-md hover:bg-rose-500 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

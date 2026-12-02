@@ -1,0 +1,33 @@
+services:
+  r2drop:
+    image: ghcr.io/kaibush/r2drop:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: r2drop
+    restart: unless-stopped
+    ports:
+      - "${R2DROP_PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Shanghai
+      - R2DROP_BASE_PATH=${R2DROP_BASE_PATH:-}
+      - R2DROP_TRUST_PROXY=${R2DROP_TRUST_PROXY:-false}
+      - R2DROP_COOKIE_SECURE=${R2DROP_COOKIE_SECURE:-false}
+      - R2DROP_MAX_UPLOAD_MB=${R2DROP_MAX_UPLOAD_MB:-25}
+      - R2DROP_LOGIN_RATE_LIMIT=${R2DROP_LOGIN_RATE_LIMIT:-10}
+      - R2DROP_LOGIN_RATE_WINDOW_SEC=${R2DROP_LOGIN_RATE_WINDOW_SEC:-60}
+      - R2DROP_LOGIN_MAX_FAILURES=${R2DROP_LOGIN_MAX_FAILURES:-5}
+      - R2DROP_LOGIN_LOCKOUT_SEC=${R2DROP_LOGIN_LOCKOUT_SEC:-900}
+      # Optional: Pre-seed Cloudflare R2 credentials (otherwise configure in Web UI)
+      # - R2_ACCOUNT_ID=
+      # - R2_ACCESS_KEY_ID=
+      # - R2_SECRET_ACCESS_KEY=
+      # - R2_BUCKET=
+      # - R2_PUBLIC_URL=
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
